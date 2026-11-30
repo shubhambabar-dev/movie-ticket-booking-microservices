@@ -1,0 +1,16 @@
+CREATE TABLE payments (
+    id BINARY(16) PRIMARY KEY,
+    booking_id BINARY(16) NOT NULL UNIQUE,
+    user_id BINARY(16) NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    provider_ref VARCHAR(128),
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+
+CREATE TABLE processed_events (
+    event_id BINARY(16) PRIMARY KEY,
+    consumer VARCHAR(128) NOT NULL,
+    processed_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);

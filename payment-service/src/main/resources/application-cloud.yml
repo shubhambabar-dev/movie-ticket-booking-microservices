@@ -1,0 +1,7 @@
+spring:
+  kafka:
+    bootstrap-servers: ${CLOUD_KAFKA_BOOTSTRAP_SERVERS}
+    properties:
+      security.protocol: SASL_SSL
+      sasl.mechanism: PLAIN
+      sasl.jaas.config: org.apache.kafka.common.security.plain.PlainLoginModule required username="${CLOUD_KAFKA_API_KEY}" password="${CLOUD_KAFKA_API_SECRET}";

@@ -1,0 +1,114 @@
+server:
+  port: 8080
+  netty:
+    max-initial-line-length: 16384
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://${AUTH_SERVICE_HOST:localhost}:8081/.well-known/jwks.json
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 10s
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "${CORS_ALLOWED_ORIGIN:http://localhost:3000}"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: auth-login-ratelimited
+          uri: http://${AUTH_SERVICE_HOST:localhost}:8081
+          predicates:
+            - Path=/auth/login
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 5
+                redis-rate-limiter.burstCapacity: 10
+                key-resolver: "#{@ipKeyResolver}"
+        - id: auth-service
+          uri: http://${AUTH_SERVICE_HOST:localhost}:8081
+          predicates:
+            - Path=/auth/**,/.well-known/jwks.json,/users/**
+        - id: catalog-service
+          uri: http://${CATALOG_SERVICE_HOST:localhost}:8082
+          predicates:
+            - Path=/movies/**,/shows/**
+        - id: seat-lock-service
+          uri: http://${SEAT_LOCK_SERVICE_HOST:localhost}:8083
+          predicates:
+            - Path=/shows/*/seat-status
+        - id: booking-create-ratelimited
+          uri: http://${BOOKING_SERVICE_HOST:localhost}:8084
+          predicates:
+            - Path=/bookings
+            - Method=POST
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                key-resolver: "#{@userOrIpKeyResolver}"
+        - id: booking-service
+          uri: http://${BOOKING_SERVICE_HOST:localhost}:8084
+          predicates:
+            - Path=/bookings/**
+        - id: payment-service
+          uri: http://${PAYMENT_SERVICE_HOST:localhost}:8085
+          predicates:
+            - Path=/payments/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://${ZIPKIN_HOST:localhost}:9411/api/v2/spans
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    try-it-out-enabled: true
+    urls:
+      - name: auth-service
+        url: http://localhost:8081/v3/api-docs
+      - name: catalog-service
+        url: http://localhost:8082/v3/api-docs
+      - name: seat-lock-service
+        url: http://localhost:8083/v3/api-docs
+      - name: booking-service
+        url: http://localhost:8084/v3/api-docs
+      - name: payment-service
+        url: http://localhost:8085/v3/api-docs
+  show-actuator: false
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-},%X{correlationId:-}]"
